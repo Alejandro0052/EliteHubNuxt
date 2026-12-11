@@ -2,7 +2,7 @@
 title: Elite Hub — MVP PRD
 status: final
 created: 2026-07-19
-updated: 2026-10-05
+updated: 2026-12-04
 ---
 
 # PRD: Elite Hub — MVP
@@ -174,7 +174,7 @@ The Deportista `deporte` field (FR-2) is narrowed from the current 10-sport fixe
 - The branching decisions (deporte → modalidad selection → sub-modalidad, where one exists) are presented as a multi-step wizard with a visible back control or breadcrumb at every stage, letting the Usuario return to any earlier stage without losing already-entered data.
 - For Ciclismo/Patinaje, once modalidades are chosen, filling their field sets is **not** part of that wizard: each selected modalidad gets its own tab/accordion section, navigable in any order (no forced sequence), each showing a completion indicator. A Usuario may hold any number of modalidades from 1 up to all available for that sport at once. The same tab/accordion pattern is reused, read-only, on the profile view to display a multi-modalidad Usuario's fields sectioned by modalidad.
 
-**Notes:** `[Confirmed 2026-10-05: "otro" intentionally keeps today's existing generic field set unchanged — nivel deportivo, años de experiencia, objetivos actuales, marcas personales (opcional), lesiones (opcional) — gaining nothing new; it only loses the sport-specific fields that fútbol/ciclismo/patinaje/boxeo now gain. No open TBDs remain on this FR.]` Full field lists per sport/modalidad are captured verbatim in `addendum.md`. This narrows and supersedes FR-19's sport filter chip list (§5.7) and the uniform `deporte`-conditional portion of FR-2's Deportista field list once implemented — both will need to be updated in lockstep with whatever per-sport fields are eventually defined, including the shared fixed-list source (`deporte` enum) and Story 2.5's filter chips. The Deportistas directory card view (FR-16) will also need rework to surface whatever sport-specific summary fields apply once defined, and — for Ciclismo/Patinaje specifically — to represent a Usuario with multiple modalidades. Both are flagged as known downstream dependencies, not specced in this pass.
+**Notes:** `[Confirmed 2026-10-05: "otro" intentionally keeps today's existing generic field set unchanged — nivel deportivo, años de experiencia, objetivos actuales, marcas personales (opcional), lesiones (opcional) — gaining nothing new; it only loses the sport-specific fields that fútbol/ciclismo/patinaje/boxeo now gain. No open TBDs remain on this FR.]` `[Amended 2026-12-01, Story 1.8 code review: "otro" additionally gets ONE optional free-text field, `nombreDeporte` (which sport the Usuario actually practices) — see addendum.md.]` Full field lists per sport/modalidad are captured verbatim in `addendum.md`. This narrows and supersedes FR-19's sport filter chip list (§5.7) and the uniform `deporte`-conditional portion of FR-2's Deportista field list once implemented — both will need to be updated in lockstep with whatever per-sport fields are eventually defined, including the shared fixed-list source (`deporte` enum) and Story 2.5's filter chips. The Deportistas directory card view (FR-16) will also need rework to surface whatever sport-specific summary fields apply once defined, and — for Ciclismo/Patinaje specifically — to represent a Usuario with multiple modalidades. Both are flagged as known downstream dependencies, not specced in this pass.
 
 #### FR-51: Multiple social media profiles for all Usuario types `[Added 2026-10-05]`
 The existing single `link redes sociales` field (FR-2, today collected once for every Usuario type — Deportista, Marca, Nutricionista, Patrocinador) is expanded into **multiple** social media profile links per Usuario (e.g. Instagram, Facebook, TikTok, X/Twitter, YouTube).
@@ -608,6 +608,53 @@ Uploaded files (profile photos, catalog item images, publicación images, existi
 
 **Notes:** Specific storage provider/approach is a technical decision deferred to architecture.
 
+### 5.15 Mensajería Directa entre Usuarios (Chat 1 a 1)
+**Priority:** Post-MVP backlog (§9.4) — documented 2026-12-04, not scheduled into any epic yet
+
+**Description:** Today there is no way for two registered Usuarios to talk to each other inside Elite Hub. The only contact paths are the anonymous Contact Form, which reaches the admin only (§5.3), public comments on Publicaciones (FR-46, backlog), and the social-media links on a profile (FR-51), which push the conversation off-platform. This section adds private one-to-one conversations between any two registered Usuarios, with blocking and message reporting as the safety layer.
+
+**Functional Requirements:**
+
+#### FR-56: Direct one-to-one chat between registered Usuarios `[Added 2026-12-04, scope confirmed — details still open]`
+Any authenticated, active Usuario can start a private one-to-one conversation with any other active Usuario, of any TipoUsuario, and exchange text messages with them. Group conversations are out of scope for now.
+
+**Consequences (testable):**
+- **Scope confirmed by the user:**
+  - Any Usuario can message any other Usuario. There is no follow/connection prerequisite and no TipoUsuario-based restriction.
+  - Conversations are strictly 1 a 1; no group chats in this pass.
+- **Entry point:** a "Enviar mensaje" action on another Usuario's detail view (FR-17) opens the existing conversation with that Usuario, or starts one. There is exactly one conversation per pair of Usuarios.
+- **Mensajes view:** an authenticated "Mensajes" view lists the Usuario's conversations, most-recent-activity first. Each row shows the other participant's name/avatar, a last-message preview and an unread indicator. The header shows an in-app unread count.
+- **Messages:** v1 carries text only. Attachments depend on FR-35 storage (Epic 8) and are deferred.
+- **Real-time delivery, decided 2026-12-04 and delegated by the user to the builder:**
+  - New messages reach an open conversation in near real time, pushed from the server with Server-Sent Events.
+  - Sending a message is a normal authenticated `POST`, and history loads over a normal paginated `GET`.
+  - Rationale: SSE runs over plain HTTP in Nitro with no extra service. It only needs server-to-client push, because sending already has its own request. It is simpler to host than WebSockets while the hosting platform is still undecided (Architecture Spine, Deferred).
+  - If the chosen host cannot keep long-lived connections open (some serverless platforms), the client falls back to short-interval polling of the same `GET`. The UX does not change.
+- **Blocking, confirmed by the user:**
+  - Either participant can block the other from the conversation or from the other's profile.
+  - A blocked Usuario cannot send new messages to the blocker. The block is silent: the blocked Usuario is not told explicitly, and their sends simply fail with a neutral message.
+  - The blocker can unblock at any time. Blocking hides nothing from public directories or feeds; it only affects messaging.
+- **Reporting, confirmed by the user:**
+  - Any participant can report a specific message received in a conversation, picking a reason from a fixed list such as acoso, spam, contenido inapropiado or otro. A free-text comment is optional.
+  - A reported message creates a record in a new admin queue, a row-based admin view mirroring the Mensajes de Contacto inbox pattern (FR-41, UX-DR15).
+- **Admin access, decided 2026-12-04 and delegated by the user to the builder:**
+  - The admin **cannot browse or read Usuarios' private conversations**. The admin only sees what is explicitly reported: the reported message itself plus a small surrounding context of a few messages before and after it, shared as part of the report.
+  - From a report the admin can dismiss it, delete the reported message, or deactivate the offending account through the existing deactivation mechanism (FR-40).
+  - Rationale: private communications get strong legal protection in Colombia (Constitución Política Art. 15 on the inviolability of private correspondence, plus Ley 1581 de 2012 on personal data). Blanket admin access to chats would also be a heavy privacy and moderation burden for a solo-run platform. Report-only visibility is the standard pattern, and it must be stated in the Términos y Condiciones / Política de Privacidad pages.
+- **Deactivated accounts:**
+  - While a participant's account is deactivated (FR-40), that conversation cannot receive new messages and is shown as unavailable to the other participant.
+  - Existing messages are kept, not deleted, and reactivation restores normal messaging, consistent with FR-40's hide-not-delete rule.
+
+**Notes:** Open for whenever this is scheduled, expected to surface more detail at that time per the user:
+- Whether a Usuario can delete their own sent messages, or delete a whole conversation from their own list.
+- Read receipts ("visto") yes or no.
+- Rate limiting and anti-spam thresholds for first contact.
+- Retention period for messages and for resolved reports.
+- Whether email notifications for new messages exist. These would be blocked on the same unchosen email provider as FR-55, so v1 assumes in-app indicators only.
+- How the SSE choice interacts with the final hosting decision. Multiple server instances would need a shared pub/sub to fan messages out.
+
+Data model is expected to need at least: a conversation (pair of Usuarios), message, block (blocker → blocked) and message-report entity; not designed here. Full decision trail in `addendum.md`.
+
 ## 6. Cross-Cutting NFRs
 
 *Stakes: this is a solo university project evaluated by professors, but the user confirmed it should be built with an eye toward real future deployment rather than as a one-off classroom exercise — so NFR rigor here sits a notch above a pure academic demo, though still solo-dev-appropriate: no formal compliance program, no dedicated ops team.*
@@ -682,13 +729,14 @@ By this date, Epics 1–7 were already built and Epic 8 (file storage migration,
 - §5.10 Publicaciones — FR-46 (comentarios), FR-47 (likes/reacciones)
 - §5.6 Per-Type Directory & Profile System — FR-48 (buscador por nombre)
 - §5.8 Marca Product/Service Catalog — FR-49 (campos adicionales de Ítem de Catálogo + carrusel de imágenes, confirmed 2026-10-05), FR-52 (reseñas en Ítems de Catálogo, same package as Nutricionista reviews, added 2026-10-05)
-- §5.1 / §5.7 Registration & Deportista Sport Filters — FR-50 (deportes enfocados + campos dinámicos por deporte; fútbol/ciclismo/patinaje/boxeo resolved 2026-10-05, only "otro" fallback still `[TBD]`)
+- §5.1 / §5.7 Registration & Deportista Sport Filters — FR-50 (deportes enfocados + campos dinámicos por deporte; fútbol/ciclismo/patinaje/boxeo resolved 2026-10-05, "otro" fallback resolved 2026-12-01 as generic set + optional `nombreDeporte`)
 - §5.1 Registration — FR-51 (múltiples perfiles de redes sociales, aplica a los 4 tipos de Usuario)
 - §5.9 Nutricionista Ratings & Reviews — FR-53 (generalización de Nutricionista a "Profesional de la Salud", lista fija de profesiones + filtro de directorio, added 2026-11-13)
 - §2.1 Registration — FR-54 (vacío identificado: no existe tipo de cuenta "Entrenador"/coach — gap documentado, sin diseñar, added 2026-11-13)
 - §2.1 Registration/Login — FR-55 (recuperación de contraseña real — el enlace "Recuperar contraseña" no llevaba a ningún flujo funcional y fue retirado del login mientras tanto; gap documentado, sin diseñar, added 2026-11-14)
+- §5.15 Mensajería Directa — FR-56 (chat 1 a 1 entre Usuarios registrados, con bloqueo y reporte de mensajes; alcance confirmado, detalles finos abiertos — added 2026-12-04)
 
-**When the user is ready to schedule any of these:** run `bmad-create-epics-and-stories` (or amend an existing epic — FR-46/FR-47 extend Epic 5, FR-48 extends Epic 2, FR-49/FR-52 extend Epic 3 (FR-52 mirrors Epic 4's Resena pattern on a new target), FR-50/FR-51 extend Epic 1 and 2, FR-53 extends Epic 4 (and touches Epic 1's registration + Epic 2's directory), FR-54/FR-55 have no epic yet since neither is designed) followed by the usual `bmad-create-story` / `bmad-dev-story` loop. As of 2026-10-05, FR-46 through FR-52 were fully specified — no field-level TBDs remained. FR-53 (added 2026-11-13) is also fully specified (fixed profession list + directory-rename/filter mechanics confirmed) modulo the downstream-impact items called out in its own Notes. FR-54 and FR-55 (added 2026-11-13/14) are explicitly **not** specified — both are documented gaps only, and each needs its own discovery/scoping pass before it can be scheduled (FR-55 in particular is blocked on choosing an email-delivery provider).
+**When the user is ready to schedule any of these:** run `bmad-create-epics-and-stories` (or amend an existing epic — FR-46/FR-47 extend Epic 5, FR-48 extends Epic 2, FR-49/FR-52 extend Epic 3 (FR-52 mirrors Epic 4's Resena pattern on a new target), FR-50/FR-51 extend Epic 1 and 2, FR-53 extends Epic 4 (and touches Epic 1's registration + Epic 2's directory), FR-54/FR-55 have no epic yet since neither is designed) followed by the usual `bmad-create-story` / `bmad-dev-story` loop. As of 2026-10-05, FR-46 through FR-52 were fully specified — no field-level TBDs remained. FR-53 (added 2026-11-13) is also fully specified (fixed profession list + directory-rename/filter mechanics confirmed) modulo the downstream-impact items called out in its own Notes. FR-56 (added 2026-12-04, direct chat) is specified at the capability level — scope (1 a 1, anyone-to-anyone), blocking, reporting, admin report-only access and SSE real-time delivery are decided — with finer details listed as open in its Notes; it has no epic yet and would most likely become its own new epic. FR-54 and FR-55 (added 2026-11-13/14) are explicitly **not** specified — both are documented gaps only, and each needs its own discovery/scoping pass before it can be scheduled (FR-55 in particular is blocked on choosing an email-delivery provider).
 
 ## 10. Success Metrics
 
@@ -716,6 +764,8 @@ The seven open questions raised in the prior revision of this PRD were resolved 
 **2026-10-03 addendum to this section:** FR-46 through FR-50 (§9.4) were added as documented-only backlog, not scheduled for implementation. Two of the five carried genuinely open, unresolved questions rather than mere inferences: FR-49's exact additional Ítem de Catálogo fields, and FR-50's exact per-sport field lists (fútbol/ciclismo/patinaje/boxeo) plus the generic field list for "otro" — both explicitly deferred by the user to a future elicitation pass, not something this revision guessed at. A smaller open question also surfaced on FR-46: whether comment edit/delete and independent comment moderation exist, or whether comments inherit the parent Publicación's moderation only — left undecided for the same future pass.
 
 **2026-10-03 through 2026-10-05 resolution:** that future elicitation pass happened (a dedicated brainstorming session, `_bmad-output/brainstorming/brainstorm-deportes-catalogo-campos-2026-10-03/.memlog.md`). FR-50 is now fully specified for all 4 focus sports plus "otro" (confirmed unchanged). FR-49 is fully specified (descripción, precio de referencia, disponibilidad). A new FR-51 (multiple social media profiles, all Usuario types) and FR-52 (ratings/reviews on Ítems de Catálogo, mirroring Nutricionista reviews) were discovered along the way and added. FR-46's comment-moderation question remains open — the only unresolved item left across FR-46–FR-52.
+
+**2026-12-04 addendum to this section:** FR-56 (direct 1 a 1 chat, §5.15) added as documented backlog. The user confirmed the scope (anyone-to-anyone, 1 a 1, no groups yet), blocking, and message reporting, and delegated two decisions to the builder: admin sees reported messages only and never browses chats (legal/privacy), and delivery is real time over SSE with a polling fallback. Remaining open items are listed in FR-56's Notes and are expected to be resolved when the feature is scheduled.
 
 **Deferred, reviewed edge cases:** An edge-case review (`review-edge-case-hunter.md`) surfaced additional gaps — e.g., no guard against deactivating the last admin account, no defined admin account creation/promotion path, a deactivated Usuario's Reseñas staying visible, a retracted Reseña not freeing the one-review-per-nutricionista limit unless the author is also blocked, no self-service edit on one's own Reseña, self-review not excluded on Nutricionista profiles, and whether deactivated Usuarios count toward homepage/Reportes aggregates. These were reviewed with the user and consciously deferred — not fixed in this MVP revision — beyond the two adopted directly into FRs (FR-43 catalog item CRUD; FR-3 Notes on legacy accounts). Worth a pass before or during architecture if any prove cheap to close.
 

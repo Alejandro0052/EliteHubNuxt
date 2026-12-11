@@ -176,6 +176,7 @@ FR-49: Epic 3 - Campos adicionales de Item de Catalogo + carrusel de imagenes
 FR-50: Epic 1 - Deportes enfocados + campos dinamicos por deporte/modalidad (registro); Epic 2 - tarjeta/perfil seccionado por modalidad
 FR-51: Epic 1 - Multiples perfiles de redes sociales (los 4 tipos de Usuario)
 FR-52: Epic 3 - Resenas/calificaciones en Items de Catalogo
+FR-56: Epic 9 - Mensajeria directa 1 a 1 entre usuarios, con bloqueo y reporte de mensajes
 
 ## Epic List
 
@@ -210,6 +211,10 @@ Users toggle light/dark theme (persisted via localStorage); the visual refresh (
 ### Epic 8: Migración de Almacenamiento de Archivos
 Uploaded files move off local disk onto Cloudflare R2, sequenced last so every upload-touching feature built in prior epics migrates once, not twice.
 **FRs covered:** FR-35
+
+### Epic 9: Mensajería Directa entre Usuarios `[Added 2026-12-10]`
+Any two active Usuarios can hold a private one-to-one text conversation, reached from either party's profile, with near-real-time delivery (SSE, polling fallback), mutual blocking, and a message-reporting flow that keeps admin visibility limited to only what's explicitly reported — never free browsing of private conversations, per Colombian correspondence-privacy law (Constitución Art. 15, Ley 1581 de 2012). New standalone epic, scheduled from the post-MVP backlog (PRD §5.15); not sequenced relative to Epics 1–8.
+**FRs covered:** FR-56
 
 ## Epic 1: Fundamentos y Apertura de Contribución
 
@@ -1189,3 +1194,131 @@ So that the app is actually deployable and doesn't lose user content on redeploy
 **Given** upload filenames today follow inconsistent conventions (e.g. `profile/index.put.ts`'s non-timestamped avatar key, which silently overwrites on re-upload)
 **When** every upload path is rewired through `storage.ts` in this story
 **Then** all filenames follow the single shared `{resource}-{id}-{timestamp}{ext}` convention with a shared extension allowlist — no path risks a silent overwrite (ARCHITECTURE-SPINE Consistency Conventions)
+
+## Epic 9: Mensajería Directa entre Usuarios
+
+Any two active Usuarios can hold a private one-to-one text conversation, reached from either party's profile, with near-real-time delivery (SSE, polling fallback), mutual blocking, and a message-reporting flow that keeps admin visibility limited to only what's explicitly reported. Scheduled from PRD §5.15 / FR-56 (post-MVP backlog, added 2026-12-04). FR-56's own Notes left several fine-grained items open; this breakdown makes an explicit default call on each so the stories below are directly implementable:
+
+- **Self-delete (own message or whole conversation):** out of scope for this epic — not built in any of the 4 stories below.
+- **Read receipts ("visto"):** out of scope — not built.
+- **Rate limiting / anti-spam on first contact:** a simple fixed per-Usuario send-rate cap (not a dedicated story) is added in Story 9.1, not a separate anti-spam subsystem.
+- **Retention:** messages and resolved reports are kept indefinitely, no auto-expiry — consistent with how Publicaciones/Reseñas already behave elsewhere in the app.
+- **Email notifications for new messages:** none — already decided in FR-56 itself (blocked on the unchosen email provider, same as FR-55); in-app indicators only.
+- **Multi-instance SSE fan-out:** explicitly not solved here — this epic assumes a single server instance (NFR-8 cost guardrail), a known scaling limitation for whenever the hosting platform is chosen.
+- **Data model:** this epic introduces `Conversacion` (exactly one per Usuario pair), `Mensaje` (conversacionId, autorId, contenido, creadoEn), `Bloqueo` (bloqueadorId → bloqueadoId), and `ReporteMensaje` (mensajeId, reporterId, motivo, comentario opcional, estado) — not designed upstream, first concretized here.
+
+### Story 9.1: Núcleo de mensajería 1 a 1
+
+As an authenticated Usuario,
+I want to start and hold a private one-to-one text conversation with any other active Usuario,
+So that I can communicate inside Elite Hub without relying on public comments or off-platform contact.
+
+**Acceptance Criteria:**
+
+**Given** I'm viewing another active Usuario's detail view (FR-17)
+**When** I click "Enviar mensaje"
+**Then** it opens my existing conversation with them if one already exists, or starts a new one — there is exactly one `Conversacion` per pair of Usuarios regardless of who initiates (FR-56)
+
+**Given** I am any TipoUsuario
+**When** I pick who to message
+**Then** there is no follow/connection prerequisite and no TipoUsuario-based restriction — any active Usuario can message any other active Usuario (FR-56)
+
+**Given** I open the "Mensajes" view
+**When** it loads
+**Then** I see my conversations ordered by most-recent-activity first, each row showing the other participant's name/avatar, a preview of the last message, and an unread indicator; the app header shows my total unread count across all conversations
+
+**Given** an open conversation
+**When** I send a text message
+**Then** it's persisted via an authenticated POST and appears in my own view immediately; older history loads via a cursor-based paginated GET (20 per batch, same convention as NFR-10)
+
+**Given** messages are text-only in this story
+**When** I look for attachment/image support
+**Then** none exists yet — deferred until FR-35/Epic 8's storage migration is in place, per FR-56's own Notes
+
+**Given** one of the two participants has `activo = false` (FR-40)
+**When** either tries to view or send in that conversation
+**Then** it's shown as unavailable and sending is blocked, consistent with the rest of the app's deactivation cascade; existing messages are kept, not deleted, and the conversation resumes normally on reactivation
+
+**Given** a Usuario sending many messages in a short window
+**When** they exceed a simple fixed per-Usuario rate cap
+**Then** further sends are rejected until the window resets — the lightweight anti-spam guard decided in this epic's scope notes, not a full anti-spam subsystem
+
+### Story 9.2: Entrega en tiempo real (SSE con fallback a polling)
+
+As a Usuario actively chatting,
+I want new messages to appear without me having to refresh the page,
+So that the conversation feels immediate, not static.
+
+**Acceptance Criteria:**
+
+**Given** an open conversation
+**When** the other participant sends a message
+**Then** it appears in near real time via a Server-Sent Events stream pushed from the server — no WebSocket infrastructure required (FR-56, delegated-to-builder decision)
+
+**Given** sending is already a normal authenticated POST (Story 9.1)
+**When** this story ships
+**Then** only the receiving side changes — history still loads over the existing paginated GET, unaffected
+
+**Given** the eventual hosting platform may not support long-lived connections (some serverless hosts)
+**When** the SSE connection cannot be established or drops
+**Then** the client falls back to short-interval polling of the same GET, with no visible UX difference to the Usuario
+
+**Given** this MVP assumes a single server instance (NFR-8 cost guardrail, no paid infra)
+**When** this story ships
+**Then** no cross-instance pub/sub is built — multi-instance fan-out stays an explicit known limitation, not solved here
+
+**Given** the unread indicator/header count from Story 9.1
+**When** a new message arrives in a conversation I'm not currently viewing
+**Then** the indicator and header count update live too, through the same SSE/polling channel
+
+### Story 9.3: Bloqueo entre usuarios
+
+As a Usuario receiving unwanted messages,
+I want to block the other participant,
+So that they can no longer message me.
+
+**Acceptance Criteria:**
+
+**Given** another Usuario's profile or an open conversation with them
+**When** I choose to block them
+**Then** a `Bloqueo` record (bloqueador → bloqueado) is created and that Usuario can no longer send me new messages
+
+**Given** I am blocked by someone
+**When** I try to send them a message
+**Then** my send fails with a neutral message that does not reveal I've been blocked — the block is silent (FR-56)
+
+**Given** I am the blocker
+**When** I choose to unblock
+**Then** I can do so at any time, restoring the other Usuario's ability to message me again
+
+**Given** blocking only affects messaging
+**When** I block someone
+**Then** nothing changes in public directories, profiles, or feeds — the block has no effect outside the messaging surface (FR-56)
+
+### Story 9.4: Reporte de mensajes y cola de moderación admin
+
+As a Usuario who received an inappropriate message,
+I want to report it to the admin,
+So that it can be reviewed without exposing the rest of my private conversation.
+
+**Acceptance Criteria:**
+
+**Given** a message I received in a conversation
+**When** I report it
+**Then** I pick a reason from a fixed list (acoso, spam, contenido inapropiado, otro) with an optional free-text comment, and a `ReporteMensaje` record is created
+
+**Given** a new report
+**When** it's created
+**Then** it appears in a new admin queue — a row-based view mirroring the Mensajes de Contacto inbox pattern (FR-41, UX-DR15)
+
+**Given** an admin reviewing a report
+**When** they open it
+**Then** they see only the reported message plus a small window of messages immediately before/after it — never free browsing of the full conversation or of any other conversation (FR-56 — legal/privacy constraint, Constitución Política Art. 15 + Ley 1581 de 2012)
+
+**Given** an open report
+**When** the admin acts on it
+**Then** they can dismiss it, delete the reported message (removing it from both participants' view), or deactivate the offending account via the existing FR-40 deactivation mechanism
+
+**Given** this report-only visibility model
+**When** this story ships
+**Then** the Términos y Condiciones / Política de Privacidad pages are updated to state it explicitly, per FR-56's own Notes

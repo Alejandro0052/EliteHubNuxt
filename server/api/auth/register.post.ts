@@ -1,6 +1,5 @@
 import { hash } from "bcrypt";
-import { GENEROS, PAISES } from "#shared/utils/fixedLists";
-import { DEPORTES_CON_CAMPOS_ESPECIFICOS } from "#shared/utils/camposDeporte";
+import { GENEROS, PAISES, DEPORTES_ENFOCADOS } from "#shared/utils/fixedLists";
 
 const TIPO_DEPORTISTA = "Deportista";
 const TIPO_MARCA = "Marca";
@@ -116,12 +115,16 @@ export default defineEventHandler(async (event) => {
 
 	// 6) deporte debe resolver a una fila real (solo Deportista)
 	let deporte = null;
+	let camposEspecificos: Record<string, unknown> | null = null;
 	if (tipoUsuario.tipo === TIPO_DEPORTISTA) {
-		deporte = await prisma.deporte.findUnique({ where: { id: Number(body.deporteId) } });
-		if (!deporte) {
+		const deporteId = Number(body.deporteId);
+		deporte = Number.isInteger(deporteId) ? await prisma.deporte.findUnique({ where: { id: deporteId } }) : null;
+		// En el registro solo se ofrecen los 5 deportes enfocados (FR-50); los legados quedan solo
+		// para Deportistas que ya los tenían asignados.
+		if (!deporte || !(DEPORTES_ENFOCADOS as readonly string[]).includes(deporte.nombre)) {
 			throw createError({ statusCode: 400, message: "El deporte seleccionado no es válido." });
 		}
-		validarCamposDeporte(deporte.nombre, body.camposEspecificos);
+		camposEspecificos = validarCamposDeporte(deporte.nombre, body.camposEspecificos);
 	}
 
 	try {
@@ -209,9 +212,7 @@ export default defineEventHandler(async (event) => {
 						deporteId: deporte.id,
 						experiencia: Number(body.experiencia),
 						nivel: body.nivel,
-						camposEspecificos: (DEPORTES_CON_CAMPOS_ESPECIFICOS as readonly string[]).includes(deporte.nombre)
-							? (body.camposEspecificos ?? null)
-							: null,
+						camposEspecificos: aJsonNullable(camposEspecificos),
 					},
 				});
 			}

@@ -130,7 +130,9 @@ Single modalidad, no fan-out — the user initially asked for an Amateur-vs-Prof
 - Federación/liga u organismo sancionador al que pertenece
 - Convocatorias/logros/rankings (selección departamental/nacional, títulos, posición en ranking)
 
-**Still open, not yet brainstormed as of 2026-10-05:** the generic "otro" fallback field list, and FR-49's additional Ítem de Catálogo fields — continuing in the next session (see `_bmad-output/brainstorming/brainstorm-deportes-catalogo-campos-2026-10-03/.memlog.md`).
+**"Otro" fallback — resolved 2026-12-01 (Story 1.8 code review):** keeps the existing generic field set and gains exactly one optional free-text field, `nombreDeporte` ("¿Qué deporte practicas?", max 200 chars), stored in `UsuarioDeporte.camposEspecificos`. No required fields, no fixed lists.
+
+**Still open, not yet brainstormed as of 2026-10-05:** FR-49's additional Ítem de Catálogo fields — continuing in the next session (see `_bmad-output/brainstorming/brainstorm-deportes-catalogo-campos-2026-10-03/.memlog.md`).
 
 ## FR-51 — Multiple Social Media Profiles, UX Mechanism (confirmed 2026-11-06)
 
@@ -166,3 +168,28 @@ No charting library currently exists in the stack. Options to evaluate at archit
 - Lightweight/free options compatible with Vue 3 / Nuxt 4 (e.g., Chart.js via a Vue wrapper, or a native SVG-based approach for a single donut/bar chart given the MVP only needs one visualization).
 - Given the Cost guardrail (PRD §7): prefer free/open-source, avoid paid charting SaaS.
 - Should be chosen with an eye toward the PRD's note that Reportes/Indicadores is a first slice — more metrics are expected post-MVP, so a library that scales past a single chart type is preferable to a one-off SVG hack, if effort allows.
+
+## FR-56 — Direct 1 a 1 Chat: Decision Trail (2026-12-04)
+
+**Confirmed by the user:**
+- Every registered Usuario can message every other one. Conversations are 1 a 1 only, with no groups for now.
+- Users can block another Usuario, for example "si alguien te escribe mal". Users can report individual messages.
+- More questions are expected to come up when the feature is actually built. They get resolved then, not now.
+
+**Delegated by the user to the builder ("ya tú decides esa parte"):**
+- **Admin access: report-only.** The user's own instinct was "creo que no… sería muy pesado". The admin never browses conversations and only sees reported messages plus a few messages of context.
+  - Legal basis: Constitución Política de Colombia, Art. 15 (inviolability of private correspondence and communications) and Ley 1581 de 2012 (personal data protection).
+  - Practical basis: a solo-run platform cannot realistically moderate every chat anyway.
+  - The Términos y Condiciones / Política de Privacidad pages must say that reported messages and their context are visible to the admin.
+- **Real time: Server-Sent Events, with polling fallback.**
+  - Sending is a `POST`, history is a paginated `GET`, and server push uses SSE.
+  - Chosen over WebSockets because only one-way push is needed, it works over plain HTTP in Nitro without extra services, and the hosting platform is still undecided.
+  - If the host cannot hold long-lived connections, the client polls instead, with the same UX.
+  - Scaling past one server instance would need shared pub/sub, such as Redis or the database's LISTEN/NOTIFY. That is a concern for later.
+
+**Proposed defaults, not yet confirmed:**
+- Report reasons fixed list: Acoso, Spam, Contenido inapropiado, Otro.
+- Block is silent and reversible, and affects only messaging, not directories or feeds.
+- Text-only messages in v1. Attachments wait for FR-35 / Epic 8.
+- In-app unread badge only, no email. Email notifications would share FR-55's unchosen email provider.
+- Admin actions per report: dismiss, delete the message, or deactivate the account via FR-40.

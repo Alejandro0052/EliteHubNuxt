@@ -1,5 +1,5 @@
+import { Prisma } from "@prisma/client";
 import { DEPORTES_ENFOCADOS } from "#shared/utils/fixedLists";
-import { DEPORTES_CON_CAMPOS_ESPECIFICOS } from "#shared/utils/camposDeporte";
 
 export async function updateUsuarioProfile(userId: number, body: Record<string, any>) {
 	const nombre = body.nombre || "";
@@ -8,7 +8,7 @@ export async function updateUsuarioProfile(userId: number, body: Record<string, 
 	let avatar = body.avatar || "";
 	const informacion: Record<string, any> = body.informacion ? { ...body.informacion } : {};
 	const deporte = body.deporte as
-		| { deporteId?: number; nivel?: string; experiencia?: number; camposEspecificos?: Record<string, any> | null }
+		| { deporteId?: number; nivel?: string; experiencia?: number; camposEspecificos?: unknown }
 		| undefined;
 	const redSocialUrl = body.redSocialUrl as string | undefined;
 
@@ -82,7 +82,9 @@ export async function updateUsuarioProfile(userId: number, body: Record<string, 
 		const existingDeporte = await prisma.usuarioDeporte.findFirst({ where: { usuarioId: userId } });
 		const nuevoDeporteId = Number(deporte.deporteId);
 
-		const targetDeporte = await prisma.deporte.findUnique({ where: { id: nuevoDeporteId } });
+		const targetDeporte = Number.isInteger(nuevoDeporteId)
+			? await prisma.deporte.findUnique({ where: { id: nuevoDeporteId } })
+			: null;
 		if (!targetDeporte) {
 			throw createError({ statusCode: 400, message: "El deporte seleccionado no es válido." });
 		}
@@ -95,7 +97,18 @@ export async function updateUsuarioProfile(userId: number, body: Record<string, 
 			throw createError({ statusCode: 400, message: "Solo puedes seleccionar Fútbol, Ciclismo, Patinaje, Boxeo u Otros." });
 		}
 
-		validarCamposDeporte(targetDeporte.nombre, deporte.camposEspecificos);
+		// Solo se validan/reescriben los campos específicos si el deporte cambia o si llegan datos.
+		// Así un Deportista de Fútbol/Boxeo registrado antes de la Story 1.8 (camposEspecificos = null)
+		// puede seguir editando el resto de su perfil sin verse obligado a completar esos campos
+		// (decisión de la revisión de código, 2026-12-01). Para "Otros" (sin obligatorios) siempre se
+		// procesa lo enviado, para que vaciar `nombreDeporte` también se guarde.
+		const procesarCampos =
+			esCambioDeDeporte ||
+			tieneCamposDeporte(deporte.camposEspecificos) ||
+			(deporte.camposEspecificos !== undefined && !exigeCamposDeporte(targetDeporte.nombre));
+		const camposEspecificos = procesarCampos
+			? validarCamposDeporte(targetDeporte.nombre, deporte.camposEspecificos)
+			: undefined;
 
 		// `nivel` es un enum no-nulleable con default (PRINCIPIANTE) — solo se envía si tiene un
 		// valor real; una cadena vacía rompería la validación de Prisma igual que con modalidadAtencion.
@@ -104,9 +117,7 @@ export async function updateUsuarioProfile(userId: number, body: Record<string, 
 		if (deporte.experiencia !== undefined && deporte.experiencia !== ("" as any)) {
 			deporteData.experiencia = Number(deporte.experiencia);
 		}
-		deporteData.camposEspecificos = (DEPORTES_CON_CAMPOS_ESPECIFICOS as readonly string[]).includes(targetDeporte.nombre)
-			? (deporte.camposEspecificos ?? null)
-			: null;
+		if (camposEspecificos !== undefined) deporteData.camposEspecificos = aJsonNullable(camposEspecificos);
 
 		if (existingDeporte) {
 			await prisma.usuarioDeporte.update({ where: { id: existingDeporte.id }, data: deporteData });
@@ -117,7 +128,7 @@ export async function updateUsuarioProfile(userId: number, body: Record<string, 
 					deporteId: deporteData.deporteId,
 					nivel: deporteData.nivel,
 					experiencia: deporteData.experiencia || 0,
-					camposEspecificos: deporteData.camposEspecificos,
+					camposEspecificos: deporteData.camposEspecificos ?? Prisma.DbNull,
 				},
 			});
 		}

@@ -16,8 +16,3 @@ export const CAMPOS_BOXEO_REQUERIDOS = [
 	"categoriaPeso", "guardia", "gimnasioClubEntrenador", "estiloPelea", "modalidad",
 	"record", "federacionLiga", "convocatoriasLogrosRankings",
 ] as const;
-
-// Deportes para los que `UsuarioDeporte.camposEspecificos` se persiste (en vez de forzarse a
-// null). "Otros" solo guarda `nombreDeporte` (texto libre, opcional) -- no tiene campos
-// obligatorios ni listas fijas, así que no necesita un CAMPOS_OTROS_REQUERIDOS como Fútbol/Boxeo.
-export const DEPORTES_CON_CAMPOS_ESPECIFICOS = ["Fútbol", "Boxeo", "Otros"] as const;

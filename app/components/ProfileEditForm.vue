@@ -166,8 +166,10 @@
 					<input id="saltoVertical" v-model="form.deporte.camposEspecificos.saltoVertical" type="number" class="form-control" />
 				</div>
 				<div class="form-field sm:col-span-2">
-					<label class="form-label">Atributos destacados</label>
+					<span id="atributosDestacadosLabel" class="form-label">Atributos destacados</span>
 					<FilterChips
+						role="group"
+						aria-labelledby="atributosDestacadosLabel"
 						:options="FUTBOL_ATRIBUTOS.map((a) => ({ value: a, label: a }))"
 						v-model="form.deporte.camposEspecificos.atributosDestacados"
 						multiple />
@@ -522,7 +524,12 @@ function buildForm() {
 			deporteId: deporte?.deporteId ?? null,
 			nivel: deporte?.nivel || "",
 			experiencia: deporte?.experiencia ?? "",
-			camposEspecificos: deporte?.camposEspecificos ?? {},
+			// Copia profunda: sin ella los v-model escribirían directo sobre el objeto de la prop
+			// (datos en caché) antes de guardar. Un valor no-objeto guardado se descarta.
+			camposEspecificos:
+				deporte?.camposEspecificos && typeof deporte.camposEspecificos === "object" && !Array.isArray(deporte.camposEspecificos)
+					? JSON.parse(JSON.stringify(deporte.camposEspecificos))
+					: {},
 		},
 		redSocialUrl: redSocial?.url || "",
 	};

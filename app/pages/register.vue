@@ -168,7 +168,7 @@
 							<div class="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
 								<div class="reg-field">
 									<label for="posicionPrincipal" class="reg-label">Posición principal</label>
-									<select id="posicionPrincipal" v-model="form.camposEspecificos.posicionPrincipal" class="reg-input">
+									<select id="posicionPrincipal" v-model="form.camposEspecificos.posicionPrincipal" required class="reg-input">
 										<option value="">Selecciona…</option>
 										<option v-for="p in FUTBOL_POSICIONES" :key="p" :value="p">{{ p }}</option>
 									</select>
@@ -184,29 +184,32 @@
 								</div>
 								<div class="reg-field">
 									<label for="pieDominante" class="reg-label">Pie dominante</label>
-									<select id="pieDominante" v-model="form.camposEspecificos.pieDominante" class="reg-input">
+									<select id="pieDominante" v-model="form.camposEspecificos.pieDominante" required class="reg-input">
 										<option value="">Selecciona…</option>
 										<option v-for="p in FUTBOL_PIE_DOMINANTE" :key="p" :value="p">{{ p }}</option>
 									</select>
 								</div>
 								<div class="reg-field">
 									<label for="clubActual" class="reg-label">Club actual</label>
-									<input id="clubActual" v-model="form.camposEspecificos.clubActual" type="text" class="reg-input" />
+									<input id="clubActual" v-model="form.camposEspecificos.clubActual" required type="text" class="reg-input" />
 								</div>
 								<div class="reg-field">
 									<label for="nivelCompetencia" class="reg-label">Categoría/nivel de competencia</label>
-									<select id="nivelCompetencia" v-model="form.camposEspecificos.nivelCompetencia" class="reg-input">
+									<select id="nivelCompetencia" v-model="form.camposEspecificos.nivelCompetencia" required class="reg-input">
 										<option value="">Selecciona…</option>
 										<option v-for="n in FUTBOL_NIVEL_COMPETENCIA" :key="n" :value="n">{{ n }}</option>
 									</select>
 								</div>
 								<div class="reg-field">
 									<label for="saltoVertical" class="reg-label">Salto vertical (cm)</label>
-									<input id="saltoVertical" v-model="form.camposEspecificos.saltoVertical" type="number" class="reg-input" />
+									<input id="saltoVertical" v-model="form.camposEspecificos.saltoVertical" required type="number" min="1" class="reg-input" />
 								</div>
 								<div class="reg-field sm:col-span-2">
-									<label class="reg-label">Atributos destacados</label>
+									<span id="atributosDestacadosLabel" class="reg-label">Atributos destacados <span class="text-destructive-dark">*</span></span>
 									<FilterChips
+										role="group"
+										aria-labelledby="atributosDestacadosLabel"
+										class="reg-chips"
 										:options="FUTBOL_ATRIBUTOS.map((a) => ({ value: a, label: a }))"
 										v-model="form.camposEspecificos.atributosDestacados"
 										multiple />
@@ -221,7 +224,7 @@
 									<label for="trayectoriaClubes" class="reg-label">Trayectoria de clubes</label>
 									<textarea
 										id="trayectoriaClubes"
-										v-model="form.camposEspecificos.trayectoriaClubes"
+										v-model="form.camposEspecificos.trayectoriaClubes" required
 										rows="2"
 										class="reg-input resize-none"></textarea>
 								</div>
@@ -229,7 +232,7 @@
 									<label for="logrosTitulos" class="reg-label">Logros y títulos</label>
 									<textarea
 										id="logrosTitulos"
-										v-model="form.camposEspecificos.logrosTitulos"
+										v-model="form.camposEspecificos.logrosTitulos" required
 										rows="2"
 										class="reg-input resize-none"></textarea>
 								</div>
@@ -239,7 +242,7 @@
 									>
 									<textarea
 										id="reconocimientosIndividuales"
-										v-model="form.camposEspecificos.reconocimientosIndividuales"
+										v-model="form.camposEspecificos.reconocimientosIndividuales" required
 										rows="2"
 										class="reg-input resize-none"></textarea>
 								</div>
@@ -249,7 +252,7 @@
 									>
 									<textarea
 										id="estadisticasUltimaTemporada"
-										v-model="form.camposEspecificos.estadisticasUltimaTemporada"
+										v-model="form.camposEspecificos.estadisticasUltimaTemporada" required
 										rows="2"
 										class="reg-input resize-none"></textarea>
 								</div>
@@ -259,7 +262,7 @@
 									>
 									<textarea
 										id="convocatoriasSelecciones"
-										v-model="form.camposEspecificos.convocatoriasSelecciones"
+										v-model="form.camposEspecificos.convocatoriasSelecciones" required
 										rows="2"
 										class="reg-input resize-none"></textarea>
 								</div>
@@ -272,14 +275,14 @@
 							<div class="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
 								<div class="reg-field">
 									<label for="categoriaPeso" class="reg-label">Categoría de peso</label>
-									<select id="categoriaPeso" v-model="form.camposEspecificos.categoriaPeso" class="reg-input">
+									<select id="categoriaPeso" v-model="form.camposEspecificos.categoriaPeso" required class="reg-input">
 										<option value="">Selecciona…</option>
 										<option v-for="c in BOXEO_CATEGORIAS_PESO" :key="c" :value="c">{{ c }}</option>
 									</select>
 								</div>
 								<div class="reg-field">
 									<label for="guardia" class="reg-label">Guardia</label>
-									<select id="guardia" v-model="form.camposEspecificos.guardia" class="reg-input">
+									<select id="guardia" v-model="form.camposEspecificos.guardia" required class="reg-input">
 										<option value="">Selecciona…</option>
 										<option v-for="g in BOXEO_GUARDIA" :key="g" :value="g">{{ g }}</option>
 									</select>
@@ -288,33 +291,33 @@
 									<label for="gimnasioClubEntrenador" class="reg-label">Gimnasio/club y entrenador</label>
 									<input
 										id="gimnasioClubEntrenador"
-										v-model="form.camposEspecificos.gimnasioClubEntrenador"
+										v-model="form.camposEspecificos.gimnasioClubEntrenador" required
 										type="text"
 										class="reg-input" />
 								</div>
 								<div class="reg-field">
 									<label for="estiloPelea" class="reg-label">Estilo de pelea</label>
-									<select id="estiloPelea" v-model="form.camposEspecificos.estiloPelea" class="reg-input">
+									<select id="estiloPelea" v-model="form.camposEspecificos.estiloPelea" required class="reg-input">
 										<option value="">Selecciona…</option>
 										<option v-for="e in BOXEO_ESTILO" :key="e" :value="e">{{ e }}</option>
 									</select>
 								</div>
 								<div class="reg-field">
 									<label for="modalidad" class="reg-label">Modalidad</label>
-									<select id="modalidad" v-model="form.camposEspecificos.modalidad" class="reg-input">
+									<select id="modalidad" v-model="form.camposEspecificos.modalidad" required class="reg-input">
 										<option value="">Selecciona…</option>
 										<option v-for="m in BOXEO_MODALIDAD" :key="m" :value="m">{{ m }}</option>
 									</select>
 								</div>
 								<div class="reg-field">
 									<label for="record" class="reg-label">Récord</label>
-									<input id="record" v-model="form.camposEspecificos.record" type="text" class="reg-input" />
+									<input id="record" v-model="form.camposEspecificos.record" required type="text" class="reg-input" />
 								</div>
 								<div class="reg-field sm:col-span-2">
 									<label for="federacionLiga" class="reg-label"
 										>Federación/liga u organismo sancionador</label
 									>
-									<input id="federacionLiga" v-model="form.camposEspecificos.federacionLiga" type="text" class="reg-input" />
+									<input id="federacionLiga" v-model="form.camposEspecificos.federacionLiga" required type="text" class="reg-input" />
 								</div>
 								<div class="reg-field sm:col-span-2">
 									<label for="convocatoriasLogrosRankings" class="reg-label"
@@ -322,7 +325,7 @@
 									>
 									<textarea
 										id="convocatoriasLogrosRankings"
-										v-model="form.camposEspecificos.convocatoriasLogrosRankings"
+										v-model="form.camposEspecificos.convocatoriasLogrosRankings" required
 										rows="2"
 										class="reg-input resize-none"></textarea>
 								</div>
@@ -742,6 +745,11 @@ async function handleSubmit() {
 }
 .reg-field:focus-within > .reg-label {
 	color: var(--color-primary-dark);
+}
+/* FilterChips "on" es bg-black: invisible sobre este panel negro, así que se invierte aquí. */
+.reg-chips :deep(button[aria-pressed="true"]) {
+	background-color: var(--color-primary-dark);
+	color: #000;
 }
 .reg-label:has(+ .reg-input:required)::after {
 	content: " *";
